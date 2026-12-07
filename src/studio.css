@@ -121,9 +121,13 @@ h1,h2,h3,p { margin: 0; }
 .preview-music-controls { display: flex; align-items: center; justify-content: center; gap: 14px; }
 .preview-music-controls span { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%; color: var(--skin-bg); background: var(--skin-accent); }
 .preview-music-lyrics { display: grid; gap: 3px; text-align: var(--skin-lyric-align); }
-.preview-music-lyrics small { display: flex; align-items: center; gap: 5px; text-align: start; font-size: 10px; }
-.preview-music-lyrics strong { color: var(--skin-accent); font-size: var(--skin-lyric-size); }
-.preview-music-lyrics > span { font-size: 11px; }
+.preview-music-lyrics > * {
+  color: color-mix(in srgb, var(--skin-accent) 24%, white);
+  -webkit-text-stroke: .35px #160e16;
+  text-shadow: 0 0 1px #160e16, 0 1px 3px #160e16, 0 0 7px #160e16d9;
+}
+.preview-music-lyrics strong { font-size: var(--skin-lyric-size); }
+.preview-music-lyrics > span { font-size: calc(var(--skin-lyric-size) * .82); }
 .editor-pane { display: grid; gap: 12px; }
 .editor-pane label:not(.check, .upload-image), .field-grid label { display: grid; gap: 4px; font-size: 13px; }
 .field-grid, .color-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }

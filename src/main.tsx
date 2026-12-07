@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import { ArrowDownToLine, ArrowUpRight, BookOpen, CalendarDays, Camera, Check, ChevronDown, Clock3, CloudSun, Dices, GitFork,
-  Captions, Globe, Heart, ImagePlus, Lamp, LayoutGrid, LibraryBig, Map as MapIcon, MapPin, MessageCircle, Music2, Palette as PaletteIcon,
+  Globe, Heart, ImagePlus, Lamp, LayoutGrid, LibraryBig, Map as MapIcon, MapPin, MessageCircle, Music2, Palette as PaletteIcon,
   PenLine, Phone, Play, Plus, Puzzle, Radio, ReceiptText, Settings, ShoppingBag, SkipBack, SkipForward, Upload, Users, Wallet, type LucideIcon } from "lucide-react";
 import { strToU8, zipSync } from "fflate";
 import {
@@ -126,7 +126,7 @@ function Preview({ theme, platform, page, homePage = 0 }: { theme: Theme; platfo
           <div className="preview-music-progress" />
           <div className="preview-music-controls"><SkipBack size={14} /><span><Play size={17} /></span><SkipForward size={14} /></div>
         </div>
-        <div className="preview-music-card preview-music-lyrics"><small><Captions size={14} />浮动歌词</small>
+        <div className="preview-music-lyrics" aria-label="浮动歌词预览">
           <strong>让晚风停在窗边</strong><span>我们再听一遍</span></div>
       </div> : <div className="preview-conversation">
         <span className="mock-avatar">晚</span>
