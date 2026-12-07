@@ -1,0 +1,24 @@
+name: 分享 Cherry 主题
+description: 提交工坊导出的主题包，审核后进入公开目录
+title: "[主题] "
+body:
+  - type: input
+    id: theme
+    attributes:
+      label: 主题名和作者署名
+    validations:
+      required: true
+  - type: textarea
+    id: package
+    attributes:
+      label: 主题 ZIP 和预览
+      description: 请上传工坊下载的投稿 ZIP。可以附一张截图。
+    validations:
+      required: true
+  - type: checkboxes
+    id: rights
+    attributes:
+      label: 发布授权
+      options:
+        - label: 我有权分享主题中的图片，并同意在 Cherry 的公开目录提供主题下载。
+          required: true

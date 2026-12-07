@@ -1,0 +1,11 @@
+{
+  "format": "cherry-theme",
+  "version": 3,
+  "id": "cherry-seaside",
+  "name": "海边周末",
+  "author": "Cherry",
+  "remix": true,
+  "palette": { "accent": "#356c67", "background": "#f3f5ea", "ink": "#203932", "bubble": "#d8eadd" },
+  "layout": { "columns": 3, "widgets": ["clock", "companion", "location", "appointment"] },
+  "pages": { "journal": { "font": "serif" } }
+}

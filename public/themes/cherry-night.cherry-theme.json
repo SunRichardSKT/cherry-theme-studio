@@ -1,0 +1,11 @@
+{
+  "format": "cherry-theme",
+  "version": 3,
+  "id": "cherry-night",
+  "name": "夜间来信",
+  "author": "Cherry",
+  "remix": true,
+  "palette": { "accent": "#e88ca6", "background": "#201923", "ink": "#f6eef3", "bubble": "#56384e" },
+  "layout": { "widgets": ["clock", "companion", "appointment"] },
+  "pages": { "chat": { "radius": 18 } }
+}

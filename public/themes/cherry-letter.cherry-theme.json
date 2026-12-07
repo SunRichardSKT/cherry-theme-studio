@@ -1,0 +1,10 @@
+{
+  "format": "cherry-theme",
+  "version": 3,
+  "id": "cherry-letter",
+  "name": "樱桃信笺",
+  "author": "Cherry",
+  "remix": true,
+  "palette": { "accent": "#a63350", "background": "#fbf8f4", "ink": "#292125", "bubble": "#f9e7ec" },
+  "layout": { "widgets": ["clock", "companion"] }
+}

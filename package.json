@@ -1,0 +1,28 @@
+{
+  "name": "cherry-theme-studio",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "predev": "npm run catalog",
+    "dev": "vite --host 127.0.0.1 --port 5181 --strictPort",
+    "catalog": "node scripts/catalog.mjs",
+    "sync:contract": "node scripts/sync-contract.mjs",
+    "check": "tsc --noEmit",
+    "build": "npm run catalog && npm run check && vite build"
+  },
+  "dependencies": {
+    "fflate": "^0.8.3",
+    "lucide-react": "1.88.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "typescript": "~5.9.3",
+    "vite": "^6.4.1"
+  }
+}
