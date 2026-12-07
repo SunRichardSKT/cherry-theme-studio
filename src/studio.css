@@ -95,6 +95,9 @@ h1,h2,h3,p { margin: 0; }
 .preview-widgets small { font-size: 9px; }
 .preview-apps { grid-template-columns: repeat(var(--skin-columns), minmax(0,1fr)); margin-top: 11px; }
 .preview-apps > div { display: grid; place-items: center; gap: 3px; text-align: center; }
+.preview-apps > .preview-empty-app { min-height: 35px; }
+.studio-slot-grid { display: grid; grid-template-columns: repeat(var(--skin-columns),minmax(0,1fr)); gap: 5px; margin-top: 4px; }
+.studio-slot-grid button { padding: 2px; min-width: 0; }
 .preview-apps small { font-size: 10px; overflow-wrap: anywhere; }
 .app-icon { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 10px; background: var(--skin-bg,#f7e9e9); color: var(--skin-accent,#97365b); overflow: hidden; }
 .app-icon img { width: 100%; height: 100%; object-fit: cover; }

@@ -22,4 +22,4 @@ npm run build
 
 ## 同步 Cherry 主题协议
 
-主题协议以 Cherry 主仓库的 `packages/core/theme.ts` 为准。此仓库每天拉取已发布版本，验证已有主题后保存协议快照并重新部署。也可在 Actions 手动运行部署，或由 Cherry 发出 `cherry-theme-contract` 事件立即更新。两个项目在本地时，可从工坊执行 `npm run sync:contract -- "../Cherry机"` 读取当前工作区。
+主题协议以 Cherry 主仓库的 `packages/core/theme.ts` 为准。Cherry 的同步工作流会验证主题并把这一份协议文件同步到工坊。共享仓库收到更新后重新部署。两个项目在本地时，可从工坊执行 `npm run sync:contract -- "../Cherry机"` 读取当前工作区。

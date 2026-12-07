@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { ArrowDownToLine, ArrowUpRight, BookOpen, Check, ChevronDown, GitFork, Heart, ImagePlus, LayoutGrid, MapPin, MessageCircle, Palette as PaletteIcon, Plus, Radio, Settings, Upload } from "lucide-react";
 import { strToU8, zipSync } from "fflate";
 import {
-  appNames, appearancePages, CatalogSchema, defaultTheme, imageData, launcherTheme,
+  appNames, appearancePages, CatalogSchema, defaultTheme, imageData, launcherPages, launcherTheme, moveLauncherIcon,
   pageNames, themeColors, ThemeSchema, themeVersion, widgetKinds, widgetNames,
   type AppearancePage, type Palette, type Theme,
 } from "./contract/cherryTheme";
@@ -65,12 +65,13 @@ function Wallpaper(theme: Theme, platform: Platform) {
   return theme.wallpapers?.[platform] ?? theme.pages?.home?.background ?? theme.wallpaper;
 }
 
-function Preview({ theme, platform, page }: { theme: Theme; platform: Platform; page: AppearancePage }) {
+function Preview({ theme, platform, page, homePage = 0 }: { theme: Theme; platform: Platform; page: AppearancePage; homePage?: number }) {
   const override = theme.pages?.[page];
   const colors = { ...themeColors(theme, platform, page === "chat"), ...override?.palette };
   const picture = page === "home" ? Wallpaper(theme, platform) ?? asset("cherry-wallpaper.webp") : override?.background;
   const layout = launcherTheme(theme);
-  const apps = [...new Set([...(layout.apps ?? []), ...Object.keys(appNames)])].filter(id => Object.hasOwn(appNames,id)) as AppId[];
+  const pages = launcherPages(layout.apps, layout.pages);
+  const apps = pages[Math.min(homePage,pages.length - 1)]!;
   const background = picture ? "url("+picture+")" : "none";
   const font = override?.font === "serif" ? 'Georgia,"Songti SC",serif' : override?.font === "mono" ? "ui-monospace,monospace" : undefined;
   return <div className={"preview preview-"+platform} data-page={page} style={{
@@ -85,7 +86,8 @@ function Preview({ theme, platform, page }: { theme: Theme; platform: Platform; 
         <div className="preview-widgets">{layout.widgets.filter(widget => widget !== "clock").map(widget => <div key={widget}>
           <small>{widgetNames[widget]}</small><strong>{({ companion: "可以聊会儿吗？", appointment: "周末去看海", location: "在纸灯书店", memory: "雨天的咖啡馆", clock: "" })[widget]}</strong>
         </div>)}</div>
-        <div className="preview-apps">{apps.map(id => <div key={id}><Icon id={id} theme={theme} /><small>{layout.labels[id] ?? appNames[id]}</small></div>)}</div>
+        <div className="preview-apps">{apps.map((id, index) => id ? <div key={index}><Icon id={id as AppId} theme={theme} /><small>{layout.labels[id] ?? appNames[id as AppId]}</small></div>
+          : <div key={index} className="preview-empty-app" />)}</div>
       </div> : page === "chat" ? <div className="preview-conversation">
         <h3>晚舟</h3><small>当前位置 · 纸灯书店</small>
         <p>外面开始下小雨了。</p><p>那我们找个靠窗的位置吧。</p><p>我给你留了座位。</p>
@@ -222,12 +224,14 @@ function Editor({ theme, change, act, upload, exportTheme, submit }: {
   const [scope,setScope] = useState<Scope>("all");
   const [panel,setPanel] = useState<"colors"|"wall"|"icons"|"share">("colors");
   const [icon, setIcon] = useState<AppId>("messages");
+  const [homePage, setHomePage] = useState(0);
   const layout = launcherTheme(theme);
+  const pages = launcherPages(layout.apps,layout.pages);
+  const currentPage = Math.min(homePage,pages.length - 1);
   const pageScope = appearancePages.find(value => value === scope);
   const override = pageScope ? theme.pages?.[pageScope] : undefined;
   const palette = scope === "all" ? theme.palette : pageScope ? override?.palette : theme[scope as Platform];
   const ordered = [...new Set([...(layout.apps ?? []), ...Object.keys(appNames)])].filter(id => Object.hasOwn(appNames,id)) as AppId[];
-  const selected = ordered.indexOf(icon);
   function edit(patch: Partial<Theme>) { change({ ...theme, ...patch, version: themeVersion }); }
   function paletteEdit(next: Partial<Palette>) {
     if (pageScope) edit({ pages: { ...theme.pages, [pageScope]: { ...override, palette: { ...palette, ...next } } } });
@@ -238,11 +242,6 @@ function Editor({ theme, change, act, upload, exportTheme, submit }: {
     if (pageScope) edit({ pages: { ...theme.pages, [pageScope]: { ...override, background: value } } });
     else if (scope === "all") edit({ wallpaper: value });
     else edit({ wallpapers: { ...theme.wallpapers, [scope]: value } });
-  }
-  function shift(by: -1 | 1) {
-    const apps = ordered.slice();
-    [apps[selected], apps[selected + by]] = [apps[selected + by]!, apps[selected]!];
-    edit({ layout: { ...theme.layout, apps } });
   }
   return <section className="editor">
     <div className="section-head editor-heading"><div><h1>编辑主题</h1><p>预览会随你的调整更新。</p></div>
@@ -259,7 +258,7 @@ function Editor({ theme, change, act, upload, exportTheme, submit }: {
               {appearancePages.map(id => <option key={id} value={id}>{pageNames[id]}</option>)}
             </select><ChevronDown size={14} aria-hidden="true" /></label>
         </div>
-        <Preview theme={theme} platform={platform} page={page} />
+        <Preview theme={theme} platform={platform} page={page} homePage={currentPage} />
       </div>
       <div className="editor-pane">
         <label>主题名称<input value={theme.name} onChange={e => edit({ name: e.target.value })} /></label>
@@ -309,11 +308,29 @@ function Editor({ theme, change, act, upload, exportTheme, submit }: {
             <button type="button" onClick={() => {
               const icons = { ...theme.icons }; delete icons[icon]; edit({ icons });
             }}>恢复默认图标</button>
-            <button type="button" disabled={selected <= 0} onClick={() => shift(-1)}>往前移</button>
-            <button type="button" disabled={selected >= ordered.length-1} onClick={() => shift(1)}>往后移</button>
           </div>
           <label>每行图标数<select value={layout.columns} onChange={e =>
             edit({ layout: { ...theme.layout, columns: e.target.value === "3" ? 3 : 4 } })}><option>3</option><option>4</option></select></label>
+          <fieldset><legend>桌面页与格位</legend>
+            <div className="actions">
+              {pages.map((_,index) => <button key={index} type="button" aria-pressed={index === currentPage} onClick={() => {
+                setHomePage(index); setPage("home");
+              }}>第 {index + 1} 页</button>)}
+              <button type="button" disabled={pages.length >= 12} onClick={() => {
+                setHomePage(pages.length); setPage("home");
+                edit({ layout: { ...theme.layout, pages: [...pages, Array.from({ length: 12 }, () => null)] } });
+              }}>新增页面</button>
+              {pages.length > 1 && pages[currentPage]!.every(slot => !slot) &&
+                <button type="button" onClick={() => edit({ layout: { ...theme.layout, pages: pages.filter((_,index) => index !== currentPage) } })}>移除空白页</button>}
+            </div>
+            <p className="hint">把「{layout.labels[icon] ?? appNames[icon]}」放到这里</p>
+            <div className="studio-slot-grid" style={{ "--skin-columns": layout.columns } as CSSProperties}>
+              {pages[currentPage]!.map((id,index) => <button key={index} type="button" aria-label={"放到第 " + (index+1) + " 格"}
+                onClick={() => {
+                  setPage("home"); edit({ layout: { ...theme.layout, pages: moveLauncherIcon(pages,icon,currentPage,index) } });
+                }}>{id ? <Icon id={id as AppId} theme={theme} /> : <Plus size={15} />}</button>)}
+            </div>
+          </fieldset>
           <fieldset><legend>桌面小组件</legend>
             {widgetKinds.map(id => <label className="check" key={id}><input type="checkbox" checked={layout.widgets.includes(id)}
               onChange={e => edit({ layout: { ...theme.layout, widgets:

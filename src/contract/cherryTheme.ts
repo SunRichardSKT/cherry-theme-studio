@@ -49,6 +49,7 @@ const labels = z.record(z.string(), text.max(16));
 const icons = z.record(z.string(), imageData);
 const widgets = z.array(WidgetSchema).max(Object.keys(widgetNames).length)
   .refine(value => new Set(value).size === value.length, "小组件不能重复");
+const HomePagesSchema = z.array(z.array(id.nullable()).max(12)).min(1).max(12);
 
 export const ThemeSchema = z.object({
   format: z.literal("cherry-theme"),
@@ -73,6 +74,7 @@ export const ThemeSchema = z.object({
     companionCard: z.boolean().optional(),
     labels: labels.optional(),
     widgets: widgets.optional(),
+    pages: HomePagesSchema.optional(),
   }).optional(),
 });
 export type Theme = z.infer<typeof ThemeSchema>;
@@ -83,6 +85,7 @@ export const HomeCustomizationSchema = z.object({
   labels: labels.optional(),
   icons: icons.optional(),
   widgets: widgets.optional(),
+  pages: HomePagesSchema.optional(),
 });
 export type HomeCustomization = z.infer<typeof HomeCustomizationSchema>;
 
@@ -103,7 +106,37 @@ export function launcherTheme(theme: Theme, local?: HomeCustomization) {
     icons: { ...theme.icons, ...local?.icons },
     widgets: local?.widgets ?? theme.layout?.widgets ??
       (theme.layout?.companionCard === false ? defaultWidgets.filter(id => id !== "companion") : defaultWidgets),
+    pages: local?.pages ?? (local?.apps ? undefined : theme.layout?.pages),
   };
+}
+
+export function launcherPages(order?: string[], saved?: (string | null)[][]): (string | null)[][] {
+  const ids = Object.keys(appNames);
+  const used = new Set<string>();
+  const pages = (saved?.length ? saved : [[]]).map(page => Array.from({ length: 12 }, (_, index) => {
+    const value = page[index];
+    if (!value || !ids.includes(value) || used.has(value)) return null;
+    used.add(value);
+    return value;
+  }));
+  for (const id of [...new Set([...(order ?? []), ...ids])]) {
+    if (!ids.includes(id) || used.has(id)) continue;
+    const page = pages.find(page => page.includes(null));
+    if (page) page[page.indexOf(null)] = id;
+  }
+  return pages;
+}
+
+export function moveLauncherIcon(pages: (string | null)[][], id: string, page: number, cell: number) {
+  const target = pages[page];
+  const from = pages.findIndex(places => places.includes(id));
+  if (!target || from < 0 || cell < 0 || cell >= target.length) return pages;
+  const old = pages[from]!.indexOf(id);
+  if (page === from && cell === old) return pages;
+  const next = pages.map(places => places.slice());
+  next[from]![old] = target[cell] ?? null;
+  next[page]![cell] = id;
+  return next;
 }
 
 export const CatalogSchema = z.object({
