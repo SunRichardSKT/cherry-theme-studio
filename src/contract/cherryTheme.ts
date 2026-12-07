@@ -113,6 +113,7 @@ export function launcherTheme(theme: Theme, local?: HomeCustomization) {
 export function launcherPages(order?: string[], saved?: (string | null)[][]): (string | null)[][] {
   const ids = Object.keys(appNames);
   const used = new Set<string>();
+  // Nulls retain empty slots. Only apps missing from all pages are assigned slots.
   const pages = (saved?.length ? saved : [[]]).map(page => Array.from({ length: 12 }, (_, index) => {
     const value = page[index];
     if (!value || !ids.includes(value) || used.has(value)) return null;
