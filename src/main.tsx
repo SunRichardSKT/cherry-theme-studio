@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import { ArrowDownToLine, ArrowUpRight, BookOpen, CalendarDays, Camera, Check, ChevronDown, Clock3, CloudSun, Dices, GitFork,
-  Globe, Heart, ImagePlus, Lamp, LayoutGrid, LibraryBig, Map as MapIcon, MapPin, MessageCircle, Music2, Palette as PaletteIcon,
-  PenLine, Phone, Plus, Puzzle, Radio, ReceiptText, Settings, ShoppingBag, Upload, Users, Wallet, type LucideIcon } from "lucide-react";
+  Captions, Globe, Heart, ImagePlus, Lamp, LayoutGrid, LibraryBig, Map as MapIcon, MapPin, MessageCircle, Music2, Palette as PaletteIcon,
+  PenLine, Phone, Play, Plus, Puzzle, Radio, ReceiptText, Settings, ShoppingBag, SkipBack, SkipForward, Upload, Users, Wallet, type LucideIcon } from "lucide-react";
 import { strToU8, zipSync } from "fflate";
 import {
   appNames, appearancePages, CatalogSchema, defaultTheme, imageData, launcherPages, launcherTheme, moveLauncherIcon,
-  pageNames, themeColors, ThemeSchema, themeVersion, widgetKinds, widgetNames,
+  pageNames, themeColors, themeFonts, themeStyle, themeSurfaces, ThemeSchema, themeVersion, widgetKinds, widgetNames,
   cellsPerPage, dockApps, launcherRows, launcherSurface, maxLauncherPages, widgetColumns,
-  type AppId, type AppearancePage, type LauncherCell, type Palette, type Theme,
+  type AppId, type AppearancePage, type LauncherCell, type Palette, type Theme, type ThemeStyle,
 } from "./contract/cherryTheme";
 import { paletteFromImage } from "./paletteFromImage";
 import "./studio.css";
@@ -90,11 +90,14 @@ function Preview({ theme, platform, page, homePage = 0 }: { theme: Theme; platfo
   const surface = launcherSurface(layout.columns, rows, top, pages[pageIndex]!, widgets, layout.tileCells);
   const position = (cell: LauncherCell, span = 1) => ({ gridRow: cell.row + 1, gridColumn: `${cell.column + 1} / span ${span}` });
   const background = picture ? "url("+picture+")" : "none";
-  const font = override?.font === "serif" ? 'Georgia,"Songti SC",serif' : override?.font === "mono" ? "ui-monospace,monospace" : undefined;
+  const look = themeStyle(theme, page);
+  const material = themeSurfaces[look.surface];
   return <div className={"preview preview-"+platform} data-page={page} style={{
     "--skin-bg": colors.background, "--skin-ink": colors.ink, "--skin-accent": colors.accent,
-    "--skin-bubble": colors.bubble, "--skin-radius": (override?.radius ?? 14) + "px",
-    "--skin-picture": background, "--skin-columns": layout.columns, fontFamily: font,
+    "--skin-bubble": colors.bubble, "--skin-radius": (look.radius ?? (page === "listening" ? 20 : 14)) + "px",
+    "--skin-picture": background, "--skin-columns": layout.columns, fontFamily: themeFonts[look.font],
+    "--skin-tint": material.tint, "--skin-blur": material.blur, "--skin-border": material.border, "--skin-shadow": material.shadow,
+    "--skin-lyric-size": (theme.music?.lyricSize ?? 17) + "px", "--skin-lyric-align": theme.music?.lyricAlign ?? "center",
   } as CSSProperties}>
     <div className="preview-shell">
       <div className="preview-status"><span>{platform === "mobile" ? "19:24" : "Cherry 机"}</span><span>{platform === "mobile" ? "•••" : "消息　见面　人设"}</span></div>
@@ -116,6 +119,15 @@ function Preview({ theme, platform, page, homePage = 0 }: { theme: Theme; platfo
         <h3>晚舟</h3><small>当前位置 · 纸灯书店</small>
         <p>外面开始下小雨了。</p><p>那我们找个靠窗的位置吧。</p><p>我给你留了座位。</p>
         <div className="mock-composer">写消息…</div>
+      </div> : page === "listening" ? <div className="preview-music">
+        <h3>一起听</h3>
+        <div className="preview-music-card">
+          <div className="preview-music-track"><span><Music2 size={24} /></span><div><strong>窗边的晚风</strong><small>晚舟</small></div></div>
+          <div className="preview-music-progress" />
+          <div className="preview-music-controls"><SkipBack size={14} /><span><Play size={17} /></span><SkipForward size={14} /></div>
+        </div>
+        <div className="preview-music-card preview-music-lyrics"><small><Captions size={14} />浮动歌词</small>
+          <strong>让晚风停在窗边</strong><span>我们再听一遍</span></div>
       </div> : <div className="preview-conversation">
         <span className="mock-avatar">晚</span>
         <h3>{page === "profile" ? "晚舟" : "雨天的约定"}</h3>
@@ -255,6 +267,9 @@ function Editor({ theme, change, act, upload, exportTheme, submit }: {
   const pageScope = appearancePages.find(value => value === scope);
   const override = pageScope ? theme.pages?.[pageScope] : undefined;
   const palette = scope === "all" ? theme.palette : pageScope ? override?.palette : theme[scope as Platform];
+  const inherited = themeStyle(theme);
+  const style = pageScope ? override : theme.style;
+  const inheritedColors = themeColors(theme, platform, pageScope === "chat");
   const ordered = [...new Set([...(layout.apps ?? []), ...Object.keys(appNames)])].filter(id => Object.hasOwn(appNames,id)) as AppId[];
   function edit(patch: Partial<Theme>) { change({ ...theme, ...patch, version: themeVersion }); }
   function paletteEdit(next: Partial<Palette>) {
@@ -266,6 +281,10 @@ function Editor({ theme, change, act, upload, exportTheme, submit }: {
     if (pageScope) edit({ pages: { ...theme.pages, [pageScope]: { ...override, background: value } } });
     else if (scope === "all") edit({ wallpaper: value });
     else edit({ wallpapers: { ...theme.wallpapers, [scope]: value } });
+  }
+  function editStyle(patch: Partial<ThemeStyle>) {
+    if (pageScope) edit({ pages: { ...theme.pages, [pageScope]: { ...override, ...patch } } });
+    else edit({ style: { ...theme.style, ...patch } });
   }
   return <section className="editor">
     <div className="section-head editor-heading"><div><h1>编辑主题</h1><p>预览会随你的调整更新。</p></div>
@@ -301,18 +320,33 @@ function Editor({ theme, change, act, upload, exportTheme, submit }: {
           </select></label>}
         {panel === "colors" && <>
           <div className="color-grid">{(Object.keys(fields) as (keyof Palette)[]).map(key => <label key={key}>
-            <input type="color" value={palette?.[key] ?? theme.palette[key]} onChange={e => paletteEdit({ [key]: e.target.value })} />
-            <span>{fields[key]}<small>{palette?.[key] ?? theme.palette[key]}</small></span>
+            <input type="color" value={palette?.[key] ?? inheritedColors[key]} onChange={e => paletteEdit({ [key]: e.target.value })} />
+            <span>{fields[key]}<small>{palette?.[key] ?? `跟随 ${inheritedColors[key]}`}</small></span>
           </label>)}</div>
           <UploadImage title="图片取色" act={act} set={async image => paletteEdit(await paletteFromImage(image))} />
-          {pageScope && <div className="field-grid">
-            <label>字体<select value={override?.font ?? "system"} onChange={e =>
-              edit({ pages: { ...theme.pages, [pageScope]: { ...override, font: e.target.value as "system"|"serif"|"mono" } } })}>
+          {(scope === "all" || pageScope) && <div className="field-grid">
+            <label>字体<select aria-label="字体" value={style?.font ?? ""} onChange={e => editStyle({ font: (e.target.value || undefined) as ThemeStyle["font"] })}>
+              <option value="">{pageScope ? "跟随整机" : "默认字体"}</option>
               <option value="system">系统</option><option value="serif">衬线</option><option value="mono">等宽</option>
             </select></label>
-            <label>圆角<input type="number" min={0} max={32} value={override?.radius ?? 14} onChange={e =>
-              edit({ pages: { ...theme.pages, [pageScope]: { ...override, radius: Math.min(32,Math.max(0,Number(e.target.value))) } } })} /></label>
+            <label>圆角<input type="number" min={0} max={32} value={style?.radius ?? ""} placeholder={String((pageScope ? inherited.radius : undefined) ?? (pageScope === "listening" ? 20 : 14))}
+              onChange={e => editStyle({ radius: e.target.value === "" ? undefined : Math.min(32, Math.max(0, Math.round(Number(e.target.value)))) })} /></label>
+            <label>面板质感<select aria-label="面板质感" value={style?.surface ?? ""} onChange={e => editStyle({ surface: (e.target.value || undefined) as ThemeStyle["surface"] })}>
+              <option value="">{pageScope ? "跟随整机" : "默认质感"}</option>
+              <option value="solid">实色</option><option value="glass">磨砂玻璃</option><option value="flat">极简</option>
+            </select></label>
           </div>}
+          {pageScope === "listening" && <div className="field-grid">
+            <label>歌词字号<input type="range" aria-label="歌词字号" min={14} max={26} value={theme.music?.lyricSize ?? 17}
+              onChange={e => edit({ music: { ...theme.music, lyricSize: Number(e.target.value) } })} /></label>
+            <label>歌词对齐<select aria-label="歌词对齐" value={theme.music?.lyricAlign ?? "center"} onChange={e =>
+              edit({ music: { ...theme.music, lyricAlign: e.target.value === "start" ? "start" : "center" } })}>
+              <option value="center">居中</option><option value="start">靠左</option></select></label>
+          </div>}
+          {pageScope && <button type="button" onClick={() => {
+            const pages = { ...theme.pages }; delete pages[pageScope];
+            edit({ pages, ...(pageScope === "listening" ? { music: undefined } : {}) });
+          }}>该页面跟随整机</button>}
         </>}
         {panel === "wall" && <div className="actions">
           <UploadImage title="上传壁纸" act={act} set={editWallpaper} />

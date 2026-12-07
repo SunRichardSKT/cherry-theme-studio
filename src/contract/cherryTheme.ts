@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const id = z.string().trim().min(1);
 const text = z.string().trim().min(1);
-export const themeVersion = 3;
+export const themeVersion = 4;
 
 export const appNames = {
   messages: "消息",
@@ -20,7 +20,7 @@ export const appNames = {
   moments: "动态",
   album: "相册",
   room: "房间",
-  listening: "同听",
+  listening: "一起听",
   games: "游戏",
   campaign: "跑团",
   writing: "创作",
@@ -63,15 +63,25 @@ export const imageData = z.string().regex(
 const color = z.string().regex(/^#[0-9a-f]{6}$/i, "需要六位十六进制颜色");
 export const PaletteSchema = z.object({ accent: color, background: color, ink: color, bubble: color });
 export type Palette = z.infer<typeof PaletteSchema>;
-export const appearancePages = ["home", "chat", "profile", "journal"] as const;
-export const pageNames = { home: "桌面", chat: "聊天", profile: "人设", journal: "日记" } as const;
+export const appearancePages = ["home", "chat", "profile", "journal", "listening"] as const;
+export const pageNames = { home: "桌面", chat: "聊天", profile: "人设", journal: "日记", listening: "一起听" } as const;
 export type AppearancePage = (typeof appearancePages)[number];
-const Appearance = z.object({
-  palette: PaletteSchema.partial().optional(),
-  background: imageData.optional(),
+const StyleSchema = z.object({
   font: z.enum(["system", "serif", "mono"]).optional(),
   radius: z.number().int().min(0).max(32).optional(),
+  surface: z.enum(["solid", "glass", "flat"]).optional(),
 });
+export type ThemeStyle = z.infer<typeof StyleSchema>;
+export const themeFonts = {
+  system: 'system-ui, "Microsoft YaHei", sans-serif', serif: 'Georgia, "Songti SC", SimSun, serif',
+  mono: 'ui-monospace, "Microsoft YaHei", monospace',
+} as const;
+export const themeSurfaces = {
+  solid: { tint: "96%", blur: "0px", border: "13%", shadow: "0 8px 24px" },
+  glass: { tint: "76%", blur: "17px", border: "20%", shadow: "0 12px 32px" },
+  flat: { tint: "100%", blur: "0px", border: "0%", shadow: "0 0 0" },
+};
+const Appearance = StyleSchema.extend({ palette: PaletteSchema.partial().optional(), background: imageData.optional() });
 export type Appearance = z.infer<typeof Appearance>;
 const columns = z.union([z.literal(3), z.literal(4)]);
 const labels = z.record(z.string(), text.max(16));
@@ -91,7 +101,7 @@ export type LauncherTileCells = z.infer<typeof TileCellsSchema>;
 
 export const ThemeSchema = z.object({
   format: z.literal("cherry-theme"),
-  version: z.union([z.literal(1), z.literal(2), z.literal(themeVersion)]),
+  version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(themeVersion)]),
   id,
   name: text,
   author: z.string(),
@@ -104,8 +114,10 @@ export const ThemeSchema = z.object({
   mobile: PaletteSchema.partial().optional(),
   desktop: PaletteSchema.partial().optional(),
   chat: PaletteSchema.partial().optional(),
+  style: StyleSchema.optional(),
   wallpapers: WallpapersSchema.optional(),
   pages: z.partialRecord(z.enum(appearancePages), Appearance).optional(),
+  music: z.object({ lyricSize: z.number().int().min(14).max(26).optional(), lyricAlign: z.enum(["start", "center"]).optional() }).optional(),
   layout: z.object({
     apps: z.array(id).optional(),
     columns: columns.optional(),
@@ -139,6 +151,15 @@ export const defaultTheme: Theme = {
 
 export function themeColors(theme: Theme, platform: "desktop" | "mobile", chat = false): Palette {
   return { ...theme.palette, ...theme[platform], ...(chat ? { ...theme.chat, ...theme.pages?.chat?.palette } : {}) };
+}
+
+export function themeStyle(theme: Theme, page?: AppearancePage) {
+  const override = page ? theme.pages?.[page] : undefined;
+  return {
+    font: override?.font ?? theme.style?.font ?? "system",
+    radius: override?.radius ?? theme.style?.radius,
+    surface: override?.surface ?? theme.style?.surface ?? "solid",
+  } as const;
 }
 
 export function launcherTheme(theme: Theme, local?: HomeCustomization) {
