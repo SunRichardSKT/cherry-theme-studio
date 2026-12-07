@@ -94,6 +94,8 @@ h1,h2,h3,p { margin: 0; }
 .preview-widgets strong { font-size: 11px; }
 .preview-widgets small { font-size: 9px; }
 .preview-apps { grid-template-columns: repeat(var(--skin-columns), minmax(0,1fr)); margin-top: 11px; }
+.preview-dock { grid-template-columns: repeat(4, minmax(0,1fr)); }
+.widget-placement { display: flex; justify-content: space-between; align-items: center; gap: .45rem; }
 .preview-apps > div { display: grid; place-items: center; gap: 3px; text-align: center; }
 .preview-apps > .preview-empty-app { min-height: 35px; }
 .studio-slot-grid { display: grid; grid-template-columns: repeat(var(--skin-columns),minmax(0,1fr)); gap: 5px; margin-top: 4px; }

@@ -6,14 +6,41 @@ export const themeVersion = 3;
 
 export const appNames = {
   messages: "消息",
-  journal: "手记",
+  journal: "日记",
   meet: "见面",
   companion: "伴侣",
   theme: "主题",
   devices: "设备",
   settings: "设置",
   memory: "记忆库",
+  schedule: "日程",
+  phone: "电话",
+  groups: "群聊",
+  rolePhone: "角色手机",
+  moments: "动态",
+  album: "相册",
+  room: "房间",
+  listening: "同听",
+  games: "游戏",
+  campaign: "跑团",
+  writing: "创作",
+  worldBook: "世界书",
+  mapStudio: "地图工坊",
+  wallet: "钱包",
+  store: "商店",
+  study: "专注",
+  info: "天气与资讯",
+  forum: "论坛",
 } as const;
+
+export type AppId = keyof typeof appNames;
+export const dockApps = ["messages", "meet", "schedule", "memory"] as const satisfies readonly AppId[];
+const defaultPages: readonly (readonly (AppId | null)[])[] = [
+  ["companion", "phone", "groups", "rolePhone", "moments", "journal", "album", "theme", "room", "listening", "games", "settings"],
+  ["campaign", "writing", "worldBook", "mapStudio", "wallet", "store", "study", "info", "devices", "forum", null, null],
+];
+export const maxLauncherPages = 16;
+export const cellsPerPage = 12;
 
 export const widgetNames = {
   companion: "伴侣近况",
@@ -49,7 +76,8 @@ const labels = z.record(z.string(), text.max(16));
 const icons = z.record(z.string(), imageData);
 const widgets = z.array(WidgetSchema).max(Object.keys(widgetNames).length)
   .refine(value => new Set(value).size === value.length, "小组件不能重复");
-const HomePagesSchema = z.array(z.array(id.nullable()).max(12)).min(1).max(12);
+const HomePagesSchema = z.array(z.array(id.nullable()).max(cellsPerPage)).min(1).max(maxLauncherPages);
+const widgetPositions = z.partialRecord(WidgetSchema, z.number().int().min(0).max(maxLauncherPages - 1));
 
 export const ThemeSchema = z.object({
   format: z.literal("cherry-theme"),
@@ -74,6 +102,7 @@ export const ThemeSchema = z.object({
     companionCard: z.boolean().optional(),
     labels: labels.optional(),
     widgets: widgets.optional(),
+    widgetPositions: widgetPositions.optional(),
     pages: HomePagesSchema.optional(),
   }).optional(),
 });
@@ -85,6 +114,7 @@ export const HomeCustomizationSchema = z.object({
   labels: labels.optional(),
   icons: icons.optional(),
   widgets: widgets.optional(),
+  widgetPositions: widgetPositions.optional(),
   pages: HomePagesSchema.optional(),
 });
 export type HomeCustomization = z.infer<typeof HomeCustomizationSchema>;
@@ -106,26 +136,48 @@ export function launcherTheme(theme: Theme, local?: HomeCustomization) {
     icons: { ...theme.icons, ...local?.icons },
     widgets: local?.widgets ?? theme.layout?.widgets ??
       (theme.layout?.companionCard === false ? defaultWidgets.filter(id => id !== "companion") : defaultWidgets),
+    widgetPositions: { ...theme.layout?.widgetPositions, ...local?.widgetPositions },
     pages: local?.pages ?? (local?.apps ? undefined : theme.layout?.pages),
   };
 }
 
 export function launcherPages(order?: string[], saved?: (string | null)[][]): (string | null)[][] {
-  const ids = Object.keys(appNames);
+  const ids = Object.keys(appNames) as AppId[];
+  const defaults = defaultPages.flatMap(page => page.filter((id): id is AppId => id !== null));
+  const chunk = (items: readonly (string | null)[]) => Array.from({ length: Math.ceil(items.length / cellsPerPage) }, (_, index) =>
+    Array.from({ length: cellsPerPage }, (_, cell) => items[index * cellsPerPage + cell] ?? null));
+  if (!saved?.length) {
+    if (!order?.length) return defaultPages.map(page => [...page]);
+    return chunk([...new Set([...order.filter(id => Object.hasOwn(appNames, id)), ...ids])]);
+  }
   const used = new Set<string>();
-  // Nulls retain empty slots. Only apps missing from all pages are assigned slots.
-  const pages = (saved?.length ? saved : [[]]).map(page => Array.from({ length: 12 }, (_, index) => {
+  const pages = saved.map(page => Array.from({ length: cellsPerPage }, (_, index) => {
     const value = page[index];
-    if (!value || !ids.includes(value) || used.has(value)) return null;
+    if (!value || !Object.hasOwn(appNames, value) || used.has(value)) return null;
     used.add(value);
     return value;
   }));
-  for (const id of [...new Set([...(order ?? []), ...ids])]) {
-    if (!ids.includes(id) || used.has(id)) continue;
-    const page = pages.find(page => page.includes(null));
+  const missing = defaults.filter(id => !used.has(id));
+  const added = chunk(missing);
+  if (pages.length + added.length <= maxLauncherPages) return [...pages, ...added];
+  // A full legacy layout still exposes every app within its supported page limit.
+  const overflow = added.splice(maxLauncherPages - pages.length).flat().filter(id => id !== null);
+  const result = [...pages, ...added];
+  for (const id of overflow) {
+    const page = result.find(page => page.includes(null));
     if (page) page[page.indexOf(null)] = id;
   }
-  return pages;
+  return result;
+}
+
+export function moveLauncherWidget(
+  widgets: WidgetKind[], positions: HomeCustomization["widgetPositions"], id: WidgetKind, page: number, before?: WidgetKind,
+) {
+  if (!widgets.includes(id) || page < 0 || page >= maxLauncherPages || before === id) return { widgets, widgetPositions: positions };
+  const next = widgets.filter(item => item !== id);
+  const index = before ? next.indexOf(before) : -1;
+  next.splice(index < 0 ? next.length : index, 0, id);
+  return { widgets: next, widgetPositions: { ...positions, [id]: page } };
 }
 
 export function moveLauncherIcon(pages: (string | null)[][], id: string, page: number, cell: number) {

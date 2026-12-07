@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowDownToLine, ArrowUpRight, BookOpen, Check, ChevronDown, GitFork, Heart, ImagePlus, LayoutGrid, MapPin, MessageCircle, Palette as PaletteIcon, Plus, Radio, Settings, Upload } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, BookOpen, CalendarDays, Camera, Check, ChevronDown, Clock3, CloudSun, Dices, GitFork,
+  Globe, Heart, ImagePlus, Lamp, LayoutGrid, LibraryBig, Map as MapIcon, MapPin, MessageCircle, Music2, Palette as PaletteIcon,
+  PenLine, Phone, Plus, Puzzle, Radio, ReceiptText, Settings, ShoppingBag, Upload, Users, Wallet, type LucideIcon } from "lucide-react";
 import { strToU8, zipSync } from "fflate";
 import {
   appNames, appearancePages, CatalogSchema, defaultTheme, imageData, launcherPages, launcherTheme, moveLauncherIcon,
   pageNames, themeColors, ThemeSchema, themeVersion, widgetKinds, widgetNames,
-  type AppearancePage, type Palette, type Theme,
+  cellsPerPage, dockApps, maxLauncherPages, type AppId, type AppearancePage, type Palette, type Theme,
 } from "./contract/cherryTheme";
 import { paletteFromImage } from "./paletteFromImage";
 import "./studio.css";
@@ -14,9 +16,12 @@ const homepage = import.meta.env.BASE_URL;
 const repo = "https://github.com/SunRichardSKT/cherry-theme-studio";
 const submitUrl = repo + "/issues/new?template=share-theme.yml";
 const fields = { accent: "主色", background: "背景", ink: "文字", bubble: "气泡" } as const;
-const icons = { messages: MessageCircle, journal: BookOpen, meet: MapPin, companion: Heart,
-  theme: PaletteIcon, devices: Radio, settings: Settings, memory: LayoutGrid };
-type AppId = keyof typeof appNames;
+const icons: Record<AppId, LucideIcon> = {
+  messages: MessageCircle, journal: BookOpen, meet: MapPin, companion: Heart, theme: PaletteIcon, devices: Radio,
+  settings: Settings, memory: LibraryBig, schedule: CalendarDays, phone: Phone, groups: Users, rolePhone: ReceiptText,
+  moments: CloudSun, album: Camera, room: Lamp, listening: Music2, games: Puzzle, campaign: Dices, writing: PenLine,
+  worldBook: BookOpen, mapStudio: MapIcon, wallet: Wallet, store: ShoppingBag, study: Clock3, info: Globe, forum: MessageCircle,
+};
 type Mode = "catalog" | "editor";
 type Platform = "mobile" | "desktop";
 type Scope = "all" | Platform | AppearancePage;
@@ -65,13 +70,22 @@ function Wallpaper(theme: Theme, platform: Platform) {
   return theme.wallpapers?.[platform] ?? theme.pages?.home?.background ?? theme.wallpaper;
 }
 
+function previewPages(layout: ReturnType<typeof launcherTheme>) {
+  const pages = launcherPages(layout.apps, layout.pages);
+  const count = Math.max(pages.length, ...layout.widgets.map(id => (layout.widgetPositions[id] ?? 0) + 1));
+  while (pages.length < count) pages.push(Array.from({ length: cellsPerPage }, () => null));
+  return pages;
+}
+
 function Preview({ theme, platform, page, homePage = 0 }: { theme: Theme; platform: Platform; page: AppearancePage; homePage?: number }) {
   const override = theme.pages?.[page];
   const colors = { ...themeColors(theme, platform, page === "chat"), ...override?.palette };
   const picture = page === "home" ? Wallpaper(theme, platform) ?? asset("cherry-wallpaper.webp") : override?.background;
   const layout = launcherTheme(theme);
-  const pages = launcherPages(layout.apps, layout.pages);
-  const apps = pages[Math.min(homePage,pages.length - 1)]!;
+  const pages = previewPages(layout);
+  const pageIndex = Math.min(homePage, pages.length - 1);
+  const apps = pages[pageIndex]!;
+  const widgets = layout.widgets.filter(id => (layout.widgetPositions[id] ?? 0) === pageIndex);
   const background = picture ? "url("+picture+")" : "none";
   const font = override?.font === "serif" ? 'Georgia,"Songti SC",serif' : override?.font === "mono" ? "ui-monospace,monospace" : undefined;
   return <div className={"preview preview-"+platform} data-page={page} style={{
@@ -82,12 +96,13 @@ function Preview({ theme, platform, page, homePage = 0 }: { theme: Theme; platfo
     <div className="preview-shell">
       <div className="preview-status"><span>{platform === "mobile" ? "19:24" : "Cherry 机"}</span><span>{platform === "mobile" ? "•••" : "消息　见面　人设"}</span></div>
       {page === "home" ? <div className="preview-home">
-        {layout.widgets.includes("clock") && <div className="preview-clock"><small>十二月七日 · 星期一</small><strong>19:24</strong></div>}
-        <div className="preview-widgets">{layout.widgets.filter(widget => widget !== "clock").map(widget => <div key={widget}>
-          <small>{widgetNames[widget]}</small><strong>{({ companion: "可以聊会儿吗？", appointment: "周末去看海", location: "在纸灯书店", memory: "雨天的咖啡馆", clock: "" })[widget]}</strong>
+        <div className="preview-widgets">{widgets.map(widget => <div key={widget}>
+          <small>{widgetNames[widget]}</small><strong>{({ companion: "可以聊会儿吗？", appointment: "周末去看海", location: "在纸灯书店", memory: "雨天的咖啡馆", clock: "19:24" })[widget]}</strong>
         </div>)}</div>
         <div className="preview-apps">{apps.map((id, index) => id ? <div key={index}><Icon id={id as AppId} theme={theme} /><small>{layout.labels[id] ?? appNames[id as AppId]}</small></div>
           : <div key={index} className="preview-empty-app" />)}</div>
+        {platform === "mobile" && <div className="preview-apps preview-dock">{dockApps.map(id =>
+          <div key={id}><Icon id={id} theme={theme} /><small>{layout.labels[id] ?? appNames[id]}</small></div>)}</div>}
       </div> : page === "chat" ? <div className="preview-conversation">
         <h3>晚舟</h3><small>当前位置 · 纸灯书店</small>
         <p>外面开始下小雨了。</p><p>那我们找个靠窗的位置吧。</p><p>我给你留了座位。</p>
@@ -226,7 +241,7 @@ function Editor({ theme, change, act, upload, exportTheme, submit }: {
   const [icon, setIcon] = useState<AppId>("messages");
   const [homePage, setHomePage] = useState(0);
   const layout = launcherTheme(theme);
-  const pages = launcherPages(layout.apps,layout.pages);
+  const pages = previewPages(layout);
   const currentPage = Math.min(homePage,pages.length - 1);
   const pageScope = appearancePages.find(value => value === scope);
   const override = pageScope ? theme.pages?.[pageScope] : undefined;
@@ -316,25 +331,38 @@ function Editor({ theme, change, act, upload, exportTheme, submit }: {
               {pages.map((_,index) => <button key={index} type="button" aria-pressed={index === currentPage} onClick={() => {
                 setHomePage(index); setPage("home");
               }}>第 {index + 1} 页</button>)}
-              <button type="button" disabled={pages.length >= 12} onClick={() => {
+              <button type="button" disabled={pages.length >= maxLauncherPages} onClick={() => {
                 setHomePage(pages.length); setPage("home");
-                edit({ layout: { ...theme.layout, pages: [...pages, Array.from({ length: 12 }, () => null)] } });
+                edit({ layout: { ...theme.layout, pages: [...pages, Array.from({ length: cellsPerPage }, () => null)] } });
               }}>新增页面</button>
               {pages.length > 1 && pages[currentPage]!.every(slot => !slot) &&
-                <button type="button" onClick={() => edit({ layout: { ...theme.layout, pages: pages.filter((_,index) => index !== currentPage) } })}>移除空白页</button>}
+                !layout.widgets.some(id => (layout.widgetPositions[id] ?? 0) === currentPage) &&
+                <button type="button" onClick={() => edit({ layout: { ...theme.layout, pages: pages.filter((_,index) => index !== currentPage),
+                  widgetPositions: Object.fromEntries(Object.entries(layout.widgetPositions).map(([id, page]) =>
+                    [id, page > currentPage ? page - 1 : page])) } })}>移除空白页</button>}
             </div>
-            <p className="hint">把「{layout.labels[icon] ?? appNames[icon]}」放到这里</p>
+            <p className="hint">{pages.some(row => row.includes(icon)) ? `把「${layout.labels[icon] ?? appNames[icon]}」放到这里`
+              : `「${layout.labels[icon] ?? appNames[icon]}」位于常驻 Dock`}</p>
             <div className="studio-slot-grid" style={{ "--skin-columns": layout.columns } as CSSProperties}>
               {pages[currentPage]!.map((id,index) => <button key={index} type="button" aria-label={"放到第 " + (index+1) + " 格"}
+                disabled={!pages.some(row => row.includes(icon))}
                 onClick={() => {
                   setPage("home"); edit({ layout: { ...theme.layout, pages: moveLauncherIcon(pages,icon,currentPage,index) } });
                 }}>{id ? <Icon id={id as AppId} theme={theme} /> : <Plus size={15} />}</button>)}
             </div>
           </fieldset>
           <fieldset><legend>桌面小组件</legend>
-            {widgetKinds.map(id => <label className="check" key={id}><input type="checkbox" checked={layout.widgets.includes(id)}
+            {widgetKinds.map(id => <div className="widget-placement" key={id}><label className="check"><input type="checkbox" checked={layout.widgets.includes(id)}
               onChange={e => edit({ layout: { ...theme.layout, widgets:
-                e.target.checked ? [...layout.widgets,id] : layout.widgets.filter(item => item !== id) } })} />{widgetNames[id]}</label>)}
+                e.target.checked ? [...layout.widgets,id] : layout.widgets.filter(item => item !== id),
+                widgetPositions: e.target.checked ? { ...layout.widgetPositions, [id]: currentPage } : layout.widgetPositions } })} />{widgetNames[id]}</label>
+              {layout.widgets.includes(id) && <label>所在页<select aria-label={widgetNames[id] + "所在页"} value={layout.widgetPositions[id] ?? 0}
+                onChange={event => {
+                  const page = Number(event.target.value);
+                  setHomePage(page);
+                  edit({ layout: { ...theme.layout, widgetPositions: { ...layout.widgetPositions, [id]: page } } });
+                }}>{pages.map((_,index) => <option key={index} value={index}>第 {index + 1} 页</option>)}</select></label>}
+            </div>)}
           </fieldset>
         </>}
         {panel === "share" && <>
