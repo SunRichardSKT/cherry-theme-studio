@@ -41,6 +41,8 @@ const defaultPages: readonly (readonly (AppId | null)[])[] = [
 ];
 export const maxLauncherPages = 16;
 export const cellsPerPage = 12;
+export const launcherMaxRows = 9;
+const maxPageIcons = launcherMaxRows * 4;
 
 export const widgetNames = {
   companion: "伴侣近况",
@@ -76,8 +78,15 @@ const labels = z.record(z.string(), text.max(16));
 const icons = z.record(z.string(), imageData);
 const widgets = z.array(WidgetSchema).max(Object.keys(widgetNames).length)
   .refine(value => new Set(value).size === value.length, "小组件不能重复");
-const HomePagesSchema = z.array(z.array(id.nullable()).max(cellsPerPage)).min(1).max(maxLauncherPages);
+const HomePagesSchema = z.array(z.array(id.nullable()).max(maxPageIcons)).min(1).max(maxLauncherPages);
 const widgetPositions = z.partialRecord(WidgetSchema, z.number().int().min(0).max(maxLauncherPages - 1));
+const CellSchema = z.object({ row: z.number().int().min(0).max(launcherMaxRows - 1), column: z.number().int().min(0).max(3) });
+const TileCellsSchema = z.object({
+  apps: z.record(id, CellSchema).optional(),
+  widgets: z.partialRecord(WidgetSchema, CellSchema).optional(),
+});
+export type LauncherCell = z.infer<typeof CellSchema>;
+export type LauncherTileCells = z.infer<typeof TileCellsSchema>;
 
 export const ThemeSchema = z.object({
   format: z.literal("cherry-theme"),
@@ -103,6 +112,7 @@ export const ThemeSchema = z.object({
     labels: labels.optional(),
     widgets: widgets.optional(),
     widgetPositions: widgetPositions.optional(),
+    tileCells: TileCellsSchema.optional(),
     pages: HomePagesSchema.optional(),
   }).optional(),
 });
@@ -115,6 +125,7 @@ export const HomeCustomizationSchema = z.object({
   icons: icons.optional(),
   widgets: widgets.optional(),
   widgetPositions: widgetPositions.optional(),
+  tileCells: TileCellsSchema.optional(),
   pages: HomePagesSchema.optional(),
 });
 export type HomeCustomization = z.infer<typeof HomeCustomizationSchema>;
@@ -137,6 +148,10 @@ export function launcherTheme(theme: Theme, local?: HomeCustomization) {
     widgets: local?.widgets ?? theme.layout?.widgets ??
       (theme.layout?.companionCard === false ? defaultWidgets.filter(id => id !== "companion") : defaultWidgets),
     widgetPositions: { ...theme.layout?.widgetPositions, ...local?.widgetPositions },
+    tileCells: {
+      apps: { ...theme.layout?.tileCells?.apps, ...local?.tileCells?.apps },
+      widgets: { ...theme.layout?.tileCells?.widgets, ...local?.tileCells?.widgets },
+    },
     pages: local?.pages ?? (local?.apps ? undefined : theme.layout?.pages),
   };
 }
@@ -151,7 +166,7 @@ export function launcherPages(order?: string[], saved?: (string | null)[][]): (s
     return chunk([...new Set([...order.filter(id => Object.hasOwn(appNames, id)), ...ids])]);
   }
   const used = new Set<string>();
-  const pages = saved.map(page => Array.from({ length: cellsPerPage }, (_, index) => {
+  const pages = saved.map(page => Array.from({ length: Math.max(cellsPerPage, page.length) }, (_, index) => {
     const value = page[index];
     if (!value || !Object.hasOwn(appNames, value) || used.has(value)) return null;
     used.add(value);
@@ -168,6 +183,73 @@ export function launcherPages(order?: string[], saved?: (string | null)[][]): (s
     if (page) page[page.indexOf(null)] = id;
   }
   return result;
+}
+
+export type LauncherSurface = ReturnType<typeof launcherSurface>;
+
+export function widgetColumns(id: WidgetKind, columns: number) {
+  return id === "clock" || id === "companion" ? columns : Math.ceil(columns / 2);
+}
+
+export function launcherRows(columns: number, pages: ReadonlyArray<ReadonlyArray<string | null>>,
+  widgets: WidgetKind[], positions: HomeCustomization["widgetPositions"], cells: LauncherTileCells) {
+  const widgetRows = Math.max(0, ...pages.map((_, page) => Math.ceil(widgets
+    .filter(id => (positions?.[id] ?? 0) === page).reduce((count, id) => count + widgetColumns(id, columns), 0) / columns)));
+  const anchors = [
+    ...pages.flatMap(page => page.flatMap(id => id && cells.apps?.[id] ? [cells.apps[id]!.row + 1] : [])),
+    ...widgets.map(id => (cells.widgets?.[id]?.row ?? -1) + 1),
+  ];
+  const top = Math.min(widgets.length ? Math.max(2, widgetRows) : 0, 5);
+  return { top, rows: Math.min(launcherMaxRows, Math.max(top + Math.ceil(cellsPerPage / columns) + 1,
+    Math.ceil((Math.max(cellsPerPage, ...pages.map(page => page.length)) + columns * widgetRows) / columns), ...anchors)) };
+}
+
+export function launcherSurface(columns: number, rows: number, top: number, icons: ReadonlyArray<string | null>,
+  widgets: WidgetKind[], cells: LauncherTileCells, moving?: { id: WidgetKind; cell: LauncherCell }) {
+  const slots = Array.from({ length: rows * columns }, (_, index) => ({ row: Math.floor(index / columns), column: index % columns }));
+  const occupied = new Set<number>();
+  const cellIndex = (cell: LauncherCell) => cell.row * columns + cell.column;
+  const free = (cell: LauncherCell, span: number) => cell.row >= 0 && cell.row < rows && cell.column >= 0 &&
+    cell.column + span <= columns && Array.from({ length: span }, (_, offset) => !occupied.has(cellIndex(cell) + offset)).every(Boolean);
+  function reserve(cell: LauncherCell, span: number) {
+    for (let offset = 0; offset < span; offset++) occupied.add(cellIndex(cell) + offset);
+  }
+  function nearest(preferred: LauncherCell | undefined, span: number) {
+    if (!preferred) return slots.find(cell => free(cell, span));
+    const score = (cell: LauncherCell) => Math.abs(cell.row - preferred.row) * columns + Math.abs(cell.column - preferred.column);
+    return slots.reduce<LauncherCell | undefined>((best, cell) => free(cell, span) && (!best || score(cell) < score(best)) ? cell : best, undefined);
+  }
+  const widgetCells: Partial<Record<WidgetKind, LauncherCell>> = {};
+  function placeWidget(id: WidgetKind, preferred?: LauncherCell) {
+    const span = widgetColumns(id, columns);
+    const cell = nearest(preferred && { ...preferred, column: Math.min(preferred.column, columns - span) }, span);
+    if (!cell) return;
+    widgetCells[id] = cell;
+    reserve(cell, span);
+  }
+  if (moving && widgets.includes(moving.id)) placeWidget(moving.id, moving.cell);
+  const others = widgets.filter(id => id !== moving?.id);
+  others.filter(id => cells.widgets?.[id]).forEach(id => placeWidget(id, cells.widgets?.[id]));
+  others.filter(id => !cells.widgets?.[id]).forEach(id => placeWidget(id));
+  const desired = icons.flatMap((id, index) => id ? [{
+    id, cell: cells.apps?.[id] ? { ...cells.apps[id]!, column: Math.min(cells.apps[id]!.column, columns - 1) }
+      : { row: top + Math.floor(index / columns), column: index % columns },
+  }] : []);
+  const appCells: Record<string, LauncherCell> = {};
+  const shifted = desired.filter(({ id, cell }) => {
+    if (!free(cell, 1)) return true;
+    reserve(cell, 1);
+    appCells[id] = cell;
+    return false;
+  });
+  for (const { id, cell } of shifted) {
+    const destination = nearest(cell, 1);
+    if (destination) {
+      reserve(destination, 1);
+      appCells[id] = destination;
+    }
+  }
+  return { appCells, widgetCells, slots };
 }
 
 export function moveLauncherWidget(

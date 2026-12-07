@@ -86,18 +86,14 @@ h1,h2,h3,p { margin: 0; }
 .preview-status { padding: 9px 12px 3px; display: flex; justify-content: space-between; gap: 5px; font-size: 11px; font-weight: 700; }
 .preview[data-page=home] .preview-shell { background-image: linear-gradient(#21071277,#21071288), var(--skin-picture); color: white; }
 .preview-home { padding: 7px 12px 14px; }
-.preview-clock { color: white; display: grid; margin-bottom: 10px; }
-.preview-clock strong { font: 400 clamp(31px,5vw,51px)/1 "DM Sans",sans-serif; letter-spacing: -.05em; }
-.preview-widgets, .preview-apps { display: grid; gap: 6px; }
-.preview-widgets { grid-template-columns: 1fr 1fr; }
-.preview-widgets > div { display: grid; gap: 1px; min-width: 0; background: var(--skin-bg); color: var(--skin-ink); border-radius: 9px; padding: 5px 7px; }
-.preview-widgets strong { font-size: 11px; }
-.preview-widgets small { font-size: 9px; }
-.preview-apps { grid-template-columns: repeat(var(--skin-columns), minmax(0,1fr)); margin-top: 11px; }
+.preview-apps { display: grid; gap: 4px; grid-template-columns: repeat(var(--skin-columns), minmax(0,1fr)); margin-top: 6px; }
+.preview-desktop-grid { grid-template-rows: repeat(var(--skin-rows), minmax(43px, auto)); }
+.preview-apps .preview-widget { min-width: 0; background: var(--skin-bg); color: var(--skin-ink); border-radius: 9px; padding: 4px 7px; }
+.preview-widget strong { font-size: 11px; }
+.preview-widget small { font-size: 9px; }
 .preview-dock { grid-template-columns: repeat(4, minmax(0,1fr)); }
-.widget-placement { display: flex; justify-content: space-between; align-items: center; gap: .45rem; }
+.widget-placement { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .45rem; }
 .preview-apps > div { display: grid; place-items: center; gap: 3px; text-align: center; }
-.preview-apps > .preview-empty-app { min-height: 35px; }
 .studio-slot-grid { display: grid; grid-template-columns: repeat(var(--skin-columns),minmax(0,1fr)); gap: 5px; margin-top: 4px; }
 .studio-slot-grid button { padding: 2px; min-width: 0; }
 .preview-apps small { font-size: 10px; overflow-wrap: anywhere; }

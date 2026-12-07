@@ -7,7 +7,8 @@ import { strToU8, zipSync } from "fflate";
 import {
   appNames, appearancePages, CatalogSchema, defaultTheme, imageData, launcherPages, launcherTheme, moveLauncherIcon,
   pageNames, themeColors, ThemeSchema, themeVersion, widgetKinds, widgetNames,
-  cellsPerPage, dockApps, maxLauncherPages, type AppId, type AppearancePage, type Palette, type Theme,
+  cellsPerPage, dockApps, launcherRows, launcherSurface, maxLauncherPages, widgetColumns,
+  type AppId, type AppearancePage, type LauncherCell, type Palette, type Theme,
 } from "./contract/cherryTheme";
 import { paletteFromImage } from "./paletteFromImage";
 import "./studio.css";
@@ -84,8 +85,10 @@ function Preview({ theme, platform, page, homePage = 0 }: { theme: Theme; platfo
   const layout = launcherTheme(theme);
   const pages = previewPages(layout);
   const pageIndex = Math.min(homePage, pages.length - 1);
-  const apps = pages[pageIndex]!;
   const widgets = layout.widgets.filter(id => (layout.widgetPositions[id] ?? 0) === pageIndex);
+  const { rows, top } = launcherRows(layout.columns, pages, layout.widgets, layout.widgetPositions, layout.tileCells);
+  const surface = launcherSurface(layout.columns, rows, top, pages[pageIndex]!, widgets, layout.tileCells);
+  const position = (cell: LauncherCell, span = 1) => ({ gridRow: cell.row + 1, gridColumn: `${cell.column + 1} / span ${span}` });
   const background = picture ? "url("+picture+")" : "none";
   const font = override?.font === "serif" ? 'Georgia,"Songti SC",serif' : override?.font === "mono" ? "ui-monospace,monospace" : undefined;
   return <div className={"preview preview-"+platform} data-page={page} style={{
@@ -96,11 +99,17 @@ function Preview({ theme, platform, page, homePage = 0 }: { theme: Theme; platfo
     <div className="preview-shell">
       <div className="preview-status"><span>{platform === "mobile" ? "19:24" : "Cherry 机"}</span><span>{platform === "mobile" ? "•••" : "消息　见面　人设"}</span></div>
       {page === "home" ? <div className="preview-home">
-        <div className="preview-widgets">{widgets.map(widget => <div key={widget}>
-          <small>{widgetNames[widget]}</small><strong>{({ companion: "可以聊会儿吗？", appointment: "周末去看海", location: "在纸灯书店", memory: "雨天的咖啡馆", clock: "19:24" })[widget]}</strong>
-        </div>)}</div>
-        <div className="preview-apps">{apps.map((id, index) => id ? <div key={index}><Icon id={id as AppId} theme={theme} /><small>{layout.labels[id] ?? appNames[id as AppId]}</small></div>
-          : <div key={index} className="preview-empty-app" />)}</div>
+        <div className="preview-apps preview-desktop-grid" style={{ "--skin-rows": rows } as CSSProperties}>
+          {widgets.map(id => {
+            const cell = surface.widgetCells[id];
+            return cell && <div className="preview-widget" key={id} style={position(cell, widgetColumns(id, layout.columns))}>
+              <small>{widgetNames[id]}</small><strong>{({ companion: "可以聊会儿吗？", appointment: "周末去看海", location: "在纸灯书店", memory: "雨天的咖啡馆", clock: "19:24" })[id]}</strong>
+            </div>;
+          })}
+          {Object.entries(surface.appCells).map(([id, cell]) => <div key={id} style={position(cell)}>
+            <Icon id={id as AppId} theme={theme} /><small>{layout.labels[id] ?? appNames[id as AppId]}</small>
+          </div>)}
+        </div>
         {platform === "mobile" && <div className="preview-apps preview-dock">{dockApps.map(id =>
           <div key={id}><Icon id={id} theme={theme} /><small>{layout.labels[id] ?? appNames[id]}</small></div>)}</div>}
       </div> : page === "chat" ? <div className="preview-conversation">
@@ -347,7 +356,11 @@ function Editor({ theme, change, act, upload, exportTheme, submit }: {
               {pages[currentPage]!.map((id,index) => <button key={index} type="button" aria-label={"放到第 " + (index+1) + " 格"}
                 disabled={!pages.some(row => row.includes(icon))}
                 onClick={() => {
-                  setPage("home"); edit({ layout: { ...theme.layout, pages: moveLauncherIcon(pages,icon,currentPage,index) } });
+                  const appCells = { ...layout.tileCells.apps };
+                  delete appCells[icon];
+                  if (id) delete appCells[id];
+                  setPage("home"); edit({ layout: { ...theme.layout, pages: moveLauncherIcon(pages,icon,currentPage,index),
+                    tileCells: { ...layout.tileCells, apps: appCells } } });
                 }}>{id ? <Icon id={id as AppId} theme={theme} /> : <Plus size={15} />}</button>)}
             </div>
           </fieldset>
@@ -356,12 +369,29 @@ function Editor({ theme, change, act, upload, exportTheme, submit }: {
               onChange={e => edit({ layout: { ...theme.layout, widgets:
                 e.target.checked ? [...layout.widgets,id] : layout.widgets.filter(item => item !== id),
                 widgetPositions: e.target.checked ? { ...layout.widgetPositions, [id]: currentPage } : layout.widgetPositions } })} />{widgetNames[id]}</label>
-              {layout.widgets.includes(id) && <label>所在页<select aria-label={widgetNames[id] + "所在页"} value={layout.widgetPositions[id] ?? 0}
+              {layout.widgets.includes(id) && <><label>所在页<select aria-label={widgetNames[id] + "所在页"} value={layout.widgetPositions[id] ?? 0}
                 onChange={event => {
                   const page = Number(event.target.value);
                   setHomePage(page);
                   edit({ layout: { ...theme.layout, widgetPositions: { ...layout.widgetPositions, [id]: page } } });
-                }}>{pages.map((_,index) => <option key={index} value={index}>第 {index + 1} 页</option>)}</select></label>}
+                }}>{pages.map((_,index) => <option key={index} value={index}>第 {index + 1} 页</option>)}</select></label>
+                <label>格位<select aria-label={widgetNames[id] + "格位"} value={layout.tileCells.widgets[id]
+                  ? layout.tileCells.widgets[id].row * 4 + layout.tileCells.widgets[id].column : ""}
+                  onChange={event => {
+                    const changed = { ...layout.tileCells.widgets };
+                    if (event.target.value !== "") {
+                      const index = Number(event.target.value);
+                      changed[id] = { row: Math.floor(index / 4), column: index % 4 };
+                    } else delete changed[id];
+                    setHomePage(layout.widgetPositions[id] ?? 0);
+                    setPage("home");
+                    edit({ layout: { ...theme.layout, tileCells: { ...layout.tileCells, widgets: changed } } });
+                  }}>
+                  <option value="">自动</option>
+                  {Array.from({ length: launcherRows(layout.columns, pages, layout.widgets, layout.widgetPositions, layout.tileCells).rows }, (_, row) =>
+                    Array.from({ length: Math.max(layout.columns - widgetColumns(id, layout.columns) + 1, (layout.tileCells.widgets[id]?.column ?? 0) + 1) },
+                      (_, column) => <option key={row * 4 + column} value={row * 4 + column}>第 {row + 1} 行 · {column + 1} 列</option>))}
+                </select></label></>}
             </div>)}
           </fieldset>
         </>}
