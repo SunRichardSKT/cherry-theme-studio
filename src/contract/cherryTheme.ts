@@ -76,6 +76,7 @@ export type Appearance = z.infer<typeof Appearance>;
 const columns = z.union([z.literal(3), z.literal(4)]);
 const labels = z.record(z.string(), text.max(16));
 const icons = z.record(z.string(), imageData);
+const WallpapersSchema = z.object({ mobile: imageData.optional(), desktop: imageData.optional() });
 const widgets = z.array(WidgetSchema).max(Object.keys(widgetNames).length)
   .refine(value => new Set(value).size === value.length, "小组件不能重复");
 const HomePagesSchema = z.array(z.array(id.nullable()).max(maxPageIcons)).min(1).max(maxLauncherPages);
@@ -103,7 +104,7 @@ export const ThemeSchema = z.object({
   mobile: PaletteSchema.partial().optional(),
   desktop: PaletteSchema.partial().optional(),
   chat: PaletteSchema.partial().optional(),
-  wallpapers: z.object({ mobile: imageData.optional(), desktop: imageData.optional() }).optional(),
+  wallpapers: WallpapersSchema.optional(),
   pages: z.partialRecord(z.enum(appearancePages), Appearance).optional(),
   layout: z.object({
     apps: z.array(id).optional(),
@@ -123,6 +124,7 @@ export const HomeCustomizationSchema = z.object({
   columns: columns.optional(),
   labels: labels.optional(),
   icons: icons.optional(),
+  wallpapers: WallpapersSchema.optional(),
   widgets: widgets.optional(),
   widgetPositions: widgetPositions.optional(),
   tileCells: TileCellsSchema.optional(),
