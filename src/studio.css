@@ -162,3 +162,21 @@ footer { display: flex; min-height: 64px; justify-content: space-between; align-
   .hero-art .preview-mobile { width: min(100%,216px); transform: none; }
   .section-head { align-items: flex-start; }
 }
+
+.editor-tabs { flex-wrap:wrap; }
+.editor-tabs button { flex:1; white-space:nowrap; padding-inline:5px; }
+.editor-pane { min-width:0; }
+.bubble-workshop { display:grid; gap:14px; padding:12px; }
+.bubble-workshop .segmented button { flex:1; }
+.bubble-workshop summary { cursor:pointer; padding-block:10px; }
+.bubble-workshop details { border-block:1px solid var(--line); }
+.bubble-workshop details label { margin-bottom:10px; }
+.bubble-workshop small { color:var(--muted); line-height:1.6; }
+.bubble-workshop input { min-width:0; max-width:100%; }
+.bubble-sample { display:flex; padding:18px 14px; border-radius:14px; background:var(--paper); border:1px dashed var(--line); }
+.bubble-sample[data-side=sent] { justify-content:flex-end; }
+.bubble-sample span { padding:10px 14px; max-width:93%; font-size:15px; line-height:1.55; overflow-wrap:anywhere; }
+.bubble-swatches { display:grid; grid-template-columns:repeat(auto-fit,minmax(49px,1fr)); gap:6px; }
+.bubble-swatches button { min-height:40px; font-size:12px; padding:4px 0; }
+.bubble-swatches button[aria-pressed=true] { outline:2px solid var(--accent); outline-offset:1px; }
+@media(max-width:520px){.bubble-workshop{padding:8px}.bubble-swatches button { min-height:44px; }}

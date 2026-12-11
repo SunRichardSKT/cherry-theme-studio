@@ -12,6 +12,8 @@ import {
 } from "./contract/cherryTheme";
 import { paletteFromImage } from "./paletteFromImage";
 import "./studio.css";
+import { BubbleEditor } from "./BubbleEditor";
+import { bubbleVariables } from "./contract/cherryTheme";
 
 const homepage = import.meta.env.BASE_URL;
 const repo = "https://github.com/SunRichardSKT/cherry-theme-studio";
@@ -41,6 +43,11 @@ function download(name: string, object: Blob) {
 }
 const filenameFor = (theme: Theme) => (theme.name.replace(/[<>:"/\\|?*]/g, "-").trim() || "cherry-theme") + ".cherry-theme.json";
 const serialize = (theme: Theme) => JSON.stringify(ThemeSchema.parse(theme), null, 2) + "\n";
+function bubblePack(theme: Theme): Theme {
+  return ThemeSchema.parse({ ...defaultTheme, id:crypto.randomUUID(), version:themeVersion,
+    name:theme.name.replace(/ · 气泡$/, "")+" · 气泡", author:theme.author, remix:theme.remix,
+    forkOf:theme.forkOf, bubblesOnly:true, bubbles:theme.bubbles });
+}
 function downloadTheme(theme: Theme) {
   download(filenameFor(theme), new Blob([serialize(theme)], { type: "application/json" }));
 }
@@ -117,7 +124,10 @@ function Preview({ theme, platform, page, homePage = 0 }: { theme: Theme; platfo
           <div key={id}><Icon id={id} theme={theme} /><small>{layout.labels[id] ?? appNames[id]}</small></div>)}</div>}
       </div> : page === "chat" ? <div className="preview-conversation">
         <h3>晚舟</h3><small>当前位置 · 纸灯书店</small>
-        <p>外面开始下小雨了。</p><p>那我们找个靠窗的位置吧。</p><p>我给你留了座位。</p>
+        {(["外面开始下小雨了。","那我们找个靠窗的位置吧。","我给你留了座位。"]).map((text,i)=>{
+          const side=i===1?"sent":"received",skin=theme.bubbles?.[side];
+          return <p key={i} data-cc={skin?side:undefined} style={bubbleVariables(skin) as CSSProperties}>{text}</p>;
+        })}
         <div className="mock-composer">写消息…</div>
       </div> : page === "listening" ? <div className="preview-music">
         <h3>一起听</h3>
@@ -217,7 +227,7 @@ function App() {
           <div className="theme-grid">{items.map(({theme,revision}) => <button type="button" className="catalog-card" key={theme.id+revision}
             onClick={() => inspect(theme)} style={{ "--cover": theme.palette.background, "--cover-accent": theme.palette.accent, "--cover-bubble": theme.palette.bubble, "--cover-ink": theme.palette.ink } as CSSProperties}>
             <div className="catalog-art" aria-hidden="true"><span /><span /><span /></div>
-            <strong>{theme.name}</strong><small>{theme.author}</small><ArrowUpRight size={19} aria-hidden="true" />
+            <strong>{theme.name}</strong><small>{theme.bubblesOnly?"气泡包 · ":""}{theme.author}</small><ArrowUpRight size={19} aria-hidden="true" />
           </button>)}</div>
           <a href={submitUrl} rel="noreferrer" target="_blank" className="text-link">提交你制作的主题 <ArrowUpRight size={16} /></a>
         </section>
@@ -256,9 +266,9 @@ function Editor({ theme, change, act, upload, exportTheme, submit }: {
   upload: () => void; exportTheme: () => void; submit: () => void;
 }) {
   const [platform,setPlatform] = useState<Platform>("mobile");
-  const [page,setPage] = useState<AppearancePage>("home");
+  const [page,setPage] = useState<AppearancePage>(theme.bubblesOnly?"chat":"home");
   const [scope,setScope] = useState<Scope>("all");
-  const [panel,setPanel] = useState<"colors"|"wall"|"icons"|"share">("colors");
+  const [panel,setPanel] = useState<"colors"|"wall"|"icons"|"share"|"bubbles">(theme.bubblesOnly?"bubbles":"colors");
   const [icon, setIcon] = useState<AppId>("messages");
   const [homePage, setHomePage] = useState(0);
   const layout = launcherTheme(theme);
@@ -271,7 +281,7 @@ function Editor({ theme, change, act, upload, exportTheme, submit }: {
   const style = pageScope ? override : theme.style;
   const inheritedColors = themeColors(theme, platform, pageScope === "chat");
   const ordered = [...new Set([...(layout.apps ?? []), ...Object.keys(appNames)])].filter(id => Object.hasOwn(appNames,id)) as AppId[];
-  function edit(patch: Partial<Theme>) { change({ ...theme, ...patch, version: themeVersion }); }
+  function edit(patch: Partial<Theme>) { change({ ...theme, bubblesOnly:undefined, ...patch, version: themeVersion }); }
   function paletteEdit(next: Partial<Palette>) {
     if (pageScope) edit({ pages: { ...theme.pages, [pageScope]: { ...override, palette: { ...palette, ...next } } } });
     else if (scope === "all") edit({ palette: { ...theme.palette, ...next } });
@@ -306,9 +316,12 @@ function Editor({ theme, change, act, upload, exportTheme, submit }: {
       <div className="editor-pane">
         <label>主题名称<input value={theme.name} onChange={e => edit({ name: e.target.value })} /></label>
         <div className="editor-tabs" aria-label="工坊编辑分区">
-          {([["colors","配色"],["wall","壁纸"],["icons","桌面"],["share","分享"]] as const).map(([id,label]) => <button
-            key={id} type="button" aria-pressed={panel===id} onClick={() => setPanel(id)}>{label}</button>)}
+          {([["colors","配色"],["wall","壁纸"],["icons","桌面"],["bubbles","气泡"],["share","分享"]] as const).map(([id,label]) => <button
+            key={id} type="button" aria-pressed={panel===id} onClick={() => {setPanel(id);if(id==="bubbles")setPage("chat");}}>{label}</button>)}
         </div>
+        {panel==="bubbles" && <BubbleEditor pair={theme.bubbles} act={act}
+          change={bubbles=>edit({bubbles,bubblesOnly:undefined})}
+          download={()=>act(()=>downloadTheme(bubblePack(theme)))}/>}
         {(panel === "colors" || panel === "wall") && <label>编辑范围
           <select aria-label="编辑范围" value={scope} onChange={e => {
             const value = e.target.value as Scope; setScope(value);
@@ -433,6 +446,7 @@ function Editor({ theme, change, act, upload, exportTheme, submit }: {
           <label>作者署名<input value={theme.author} onChange={e => edit({ author: e.target.value })} /></label>
           <label className="check"><input type="checkbox" checked={theme.remix ?? false} onChange={e => edit({ remix: e.target.checked })} /> 允许其他用户二创</label>
           <div className="actions"><button type="button" onClick={submit}><ArrowDownToLine size={17} /> 下载投稿包</button>
+            {theme.bubbles && <button type="button" onClick={()=>act(()=>submitPackage(bubblePack(theme)))}>只投稿气泡</button>}
             <a href={submitUrl} target="_blank" rel="noreferrer">去 GitHub 投稿 <ArrowUpRight size={15} /></a></div>
           <p className="hint">主题审核合入后，会显示在共享目录。</p>
         </>}

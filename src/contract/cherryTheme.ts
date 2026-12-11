@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const id = z.string().trim().min(1);
 const text = z.string().trim().min(1);
-export const themeVersion = 4;
+export const themeVersion = 5;
 
 export const appNames = {
   messages: "消息",
@@ -99,9 +99,34 @@ const TileCellsSchema = z.object({
 export type LauncherCell = z.infer<typeof CellSchema>;
 export type LauncherTileCells = z.infer<typeof TileCellsSchema>;
 
+export const bubbleStyle = z.object({
+  fill: color, ink: color, radius: z.number().int().min(0).max(32),
+  tail: z.boolean(), shadow: z.boolean(), motion: z.boolean(),
+  sticker: imageData.max(600_000).optional(),
+  size: z.number().int().min(14).max(46).optional(),
+  corner: z.enum(["start","end"]).optional(),
+});
+export type BubbleStyle = z.infer<typeof bubbleStyle>;
+export const bubblePair = z.object({sent:bubbleStyle.optional(), received:bubbleStyle.optional()})
+  .refine(pair=>!!(pair.sent || pair.received),"至少选择一侧气泡");
+export type BubblePair = z.infer<typeof bubblePair>;
+export function bubbleVariables(skin?: BubbleStyle) {
+  if (!skin) return {};
+  return {
+    "--cc-fill":skin.fill, "--cc-ink":skin.ink, "--cc-radius":skin.radius+"px",
+    "--cc-tail":skin.tail ? '""' : "none", "--cc-shadow":skin.shadow ? "0 2px 7px color-mix(in srgb,"+skin.ink+" 13%,transparent)" : "none",
+    "--cc-motion":skin.motion?"cc-pop .18s ease-out":"none",
+    "--cc-decal":skin.sticker?'""':"none",
+    "--cc-image":skin.sticker?'url("'+skin.sticker+'")':"none", "--cc-size":(skin.size??24)+"px",
+    "--cc-pad-left": skin.sticker && skin.corner==="start" ? (skin.size??24)+"px" : ".75rem",
+    "--cc-pad-right": skin.sticker && skin.corner!=="start" ? (skin.size??24)+"px" : ".75rem",
+    "--cc-left":skin.corner==="start"?"-5px":"auto", "--cc-right":skin.corner==="start"?"auto":"-5px",
+  };
+}
+
 export const ThemeSchema = z.object({
   format: z.literal("cherry-theme"),
-  version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(themeVersion)]),
+  version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(themeVersion)]),
   id,
   name: text,
   author: z.string(),
@@ -114,6 +139,8 @@ export const ThemeSchema = z.object({
   mobile: PaletteSchema.partial().optional(),
   desktop: PaletteSchema.partial().optional(),
   chat: PaletteSchema.partial().optional(),
+  bubbles: bubblePair.optional(),
+  bubblesOnly: z.literal(true).optional(),
   style: StyleSchema.optional(),
   wallpapers: WallpapersSchema.optional(),
   pages: z.partialRecord(z.enum(appearancePages), Appearance).optional(),
@@ -128,7 +155,7 @@ export const ThemeSchema = z.object({
     tileCells: TileCellsSchema.optional(),
     pages: HomePagesSchema.optional(),
   }).optional(),
-});
+}).refine(theme=>!theme.bubblesOnly || !!theme.bubbles,"气泡包缺少样式");
 export type Theme = z.infer<typeof ThemeSchema>;
 
 export const HomeCustomizationSchema = z.object({

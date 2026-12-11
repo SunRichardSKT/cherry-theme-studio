@@ -1,0 +1,25 @@
+/* Shared by the studio preview and the two conversation views. */
+[data-cc][data-cc] {
+  position:relative;
+  color:var(--cc-ink) !important;
+  background:var(--cc-fill) !important;
+  border-color:transparent !important;
+  border-radius:var(--cc-radius) !important;
+  box-shadow:var(--cc-shadow) !important;
+  animation:var(--cc-motion);
+  overflow:visible;
+}
+[data-cc]::before {
+  content:var(--cc-tail); position:absolute; top:11px; width:9px; height:9px;
+  transform:rotate(45deg); background:var(--cc-fill); pointer-events:none;
+}
+[data-cc="sent"]::before { right:-4px; }
+[data-cc="received"]::before { left:-4px; }
+[data-cc]::after {
+  content:var(--cc-decal); position:absolute; left:var(--cc-left); right:var(--cc-right); bottom:-5px;
+  width:var(--cc-size); height:var(--cc-size); pointer-events:none;
+  background:var(--cc-image) center/contain no-repeat;
+}
+[data-cc][data-cc] { padding-inline:var(--cc-pad-left) var(--cc-pad-right) !important; }
+@keyframes cc-pop { from { transform:translateY(3px) scale(.97); opacity:.65; } }
+@media(prefers-reduced-motion:reduce) { [data-cc][data-cc] { animation:none; } }

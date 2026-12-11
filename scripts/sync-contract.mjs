@@ -17,3 +17,9 @@ if (version(source) < version(before)) {
 } else {
   console.log("主题协议已同步");
 }
+
+if (version(source) >= version(before)) {
+  const skin = await readFile(resolve(local, "apps/shared/bubbleSkin.css"), "utf8");
+  await writeFile(new URL("../src/bubbleSkin.css", import.meta.url), skin);
+  console.log("已同步聊天气泡样式");
+}
